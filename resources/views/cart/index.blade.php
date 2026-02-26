@@ -487,11 +487,18 @@
                 </div>
 
                 <!-- Checkout Button -->
-                <form action="{{ route('order.place') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="coupon_code" value="{{ $appliedCoupon['code'] ?? '' }}">
-                    <button type="submit" class="btn-checkout">Proceed to Checkout</button>
-                </form>
+                @if(auth()->check())
+                    <form action="{{ route('order.place') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="coupon_code" value="{{ $appliedCoupon['code'] ?? '' }}">
+                        <button type="submit" class="btn-checkout">Proceed to Checkout</button>
+                    </form>
+                @else
+                    <div style="background: #fee2e2; border: 2px solid #ef4444; border-radius: 8px; padding: 15px; text-align: center; margin-top: 20px;">
+                        <p style="color: #7f1d1d; margin: 0 0 10px 0;">Please login to place order</p>
+                        <a href="{{ route('login') }}" class="btn-checkout" style="display: inline-block; text-decoration: none;">Login Now</a>
+                    </div>
+                @endif
             </div>
         </div>
     @endif

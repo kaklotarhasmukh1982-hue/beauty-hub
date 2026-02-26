@@ -28,6 +28,11 @@ public function user()
     return $this->belongsTo(\App\Models\User::class);
 }
 
+public function bill()
+{
+    return $this->hasOne(\App\Models\Bill::class);
+}
+
 
 
 }

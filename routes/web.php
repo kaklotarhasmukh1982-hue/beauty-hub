@@ -110,19 +110,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:admin'])->group(functi
 
     Route::resource('coupons', CouponController::class);
 
-    Route::middleware(['auth'])->group(function () {
+    // Orders Management
+    Route::get('/orders', [App\Http\Controllers\Admin\OrderController::class, 'index'])
+        ->name('orders.index');
 
-    Route::get('/admin/orders', [App\Http\Controllers\Admin\OrderController::class, 'index'])
-        ->name('admin.orders.index');
-
-    Route::post('/admin/orders/status/{id}', [App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])
-        ->name('admin.orders.status');
-
-});
-
-
-
-
+    Route::post('/orders/status/{id}', [App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])
+        ->name('orders.status');
 
 });
 
@@ -155,3 +148,9 @@ Route::middleware('auth')->group(function () {
         ->name('order.cancel');
 });
 
+// Bill Routes
+Route::middleware('auth')->group(function () {
+    Route::get('/bills', [OrderController::class, 'myBills'])->name('bill.index');
+    Route::get('/bill/{id}', [OrderController::class, 'viewBill'])->name('bill.view');
+    Route::get('/bill/{id}/download-pdf', [OrderController::class, 'downloadBillPDF'])->name('bill.download-pdf');
+});

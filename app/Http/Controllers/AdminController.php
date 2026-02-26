@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Order;
 use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Coupon;
 use Illuminate\Support\Facades\File;
 use App\Models\SubCategory;
 
@@ -76,10 +77,21 @@ class AdminController extends Controller
         }
         $monthlySales = $monthlySales->sortKeys();
 
+        // Order status distribution
+        $orderStatusData = [
+            'pending' => Order::where('order_status', 'pending')->count(),
+            'shipped' => Order::where('order_status', 'shipped')->count(),
+            'delivered' => Order::where('order_status', 'delivered')->count(),
+            'cancelled' => Order::where('order_status', 'cancelled')->count(),
+        ];
+
+        // Coupon data
+        $coupons = Coupon::latest()->limit(10)->get();
+
         return view('admin.dashboard', compact(
             'totalUsers','totalProducts','totalOrders',
             'todaySales','pendingOrders','lowStock',
-            'recentOrders','monthlySales'
+            'recentOrders','monthlySales','orderStatusData','coupons'
         ));
     }
 

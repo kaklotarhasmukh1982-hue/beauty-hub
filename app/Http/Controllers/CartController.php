@@ -5,10 +5,18 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\Coupon;
+use App\Services\CouponService;
 use Carbon\Carbon;
 
 class CartController extends Controller
 {
+    protected $couponService;
+
+    public function __construct(CouponService $couponService)
+    {
+        $this->couponService = $couponService;
+    }
+
     public function index()
     {
         $cart = session()->get('cart', []);
@@ -19,22 +27,15 @@ class CartController extends Controller
 
         $appliedCoupon = session()->get('applied_coupon');
         $discount = 0;
-        $discountPercentage = 0;
 
         if ($appliedCoupon) {
-            $discount = $this->calculateDiscount($total, $appliedCoupon);
+            $discount = $this->couponService->calculateDiscount(
+                $total, 
+                (object)$appliedCoupon
+            );
         }
 
         return view('cart.index', compact('cart', 'total', 'appliedCoupon', 'discount'));
-    }
-
-    private function calculateDiscount($cartTotal, $coupon)
-    {
-        if ($coupon['type'] == 'fixed') {
-            return $coupon['value'];
-        } else {
-            return ($cartTotal * $coupon['value']) / 100;
-        }
     }
 
     public function applyCoupon(Request $request)
@@ -43,49 +44,32 @@ class CartController extends Controller
             'coupon_code' => 'required|string'
         ]);
 
-        $code = strtoupper(trim($request->coupon_code));
-        
-        // Get cart total
         $cart = session()->get('cart', []);
+        if (empty($cart)) {
+            return redirect()->route('cart.index')->with('error', 'Cart is empty!');
+        }
+
+        // Calculate cart total
         $total = 0;
         foreach ($cart as $item) {
             $total += ($item['price'] * $item['quantity']);
         }
 
-        if (empty($cart)) {
-            return redirect()->route('cart.index')->with('error', 'Cart is empty!');
+        // Validate coupon using CouponService
+        $validation = $this->couponService->validateCoupon(
+            $request->coupon_code,
+            $total,
+            auth()->check() ? auth()->id() : null
+        );
+
+        if (!$validation['valid']) {
+            return redirect()->route('cart.index')->with('error', $validation['message']);
         }
 
-        // Find coupon
-        $coupon = Coupon::where('code', $code)->first();
+        // Apply coupon to session
+        session(['applied_coupon' => $validation['coupon']]);
 
-        if (!$coupon) {
-            return redirect()->route('cart.index')->with('error', 'Invalid coupon code!');
-        }
-
-        if (!$coupon->status) {
-            return redirect()->route('cart.index')->with('error', 'This coupon is inactive!');
-        }
-
-        // Check expiry
-        if (Carbon::parse($coupon->expiry_date)->isPast()) {
-            return redirect()->route('cart.index')->with('error', 'This coupon has expired!');
-        }
-
-        // Check minimum amount
-        if ($coupon->min_amount && $total < $coupon->min_amount) {
-            return redirect()->route('cart.index')->with('error', 'Minimum purchase amount is ₹' . $coupon->min_amount);
-        }
-
-        // Apply coupon
-        session(['applied_coupon' => [
-            'code' => $coupon->code,
-            'type' => $coupon->type,
-            'value' => $coupon->value,
-            'min_amount' => $coupon->min_amount
-        ]]);
-
-        return redirect()->route('cart.index')->with('success', 'Coupon applied successfully!');
+        return redirect()->route('cart.index')->with('success', $validation['message']);
     }
 
     public function removeCoupon()
